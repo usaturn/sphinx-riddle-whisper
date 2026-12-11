@@ -46,6 +46,8 @@ def _strip_anchor_classes(html_fragment: str, classes: Iterable[str]) -> str:
             re.DOTALL,
         )
         result = pattern.sub("", result)
+    if not result:
+        return 0  # temporary type error: confirms ty fails the CI lint job
     return result
 
 
