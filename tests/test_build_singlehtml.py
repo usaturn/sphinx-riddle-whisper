@@ -15,7 +15,7 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
-from bs4 import BeautifulSoup
+from lxml.html import fromstring, tostring
 
 
 @pytest.mark.sphinx("singlehtml", testroot="pages", warningiserror=True)
@@ -742,7 +742,7 @@ def test_singlehtml注入template内の敵対rawhtml危険スキームがsanitiz
     sanitize が抜けると、単一ページに危険スキーム href / イベントハンドラ / script が
     残って XSS になる。
 
-    検証は test-xss と同じく BeautifulSoup で template を DOM パースし、危険要素・
+    検証は test-xss と同じく HTML をパースして template を抽出し、危険要素・
     危険スキーム属性がゼロ件であること、かつ良性の定義本文が保持されていることを
     固定する（除去で本文まで巻き添えにしていない確証）。
     """
@@ -751,17 +751,17 @@ def test_singlehtml注入template内の敵対rawhtml危険スキームがsanitiz
 
     # Act: singlehtml は全ドキュメントを単一 index.html へ集約する。
     # その中の term-0 注入 template を DOM で抜き出す（</template> 様文字列の混入や
-    # 複数注入に対しても誤抽出しないよう BeautifulSoup を使う）。
+    # 複数注入に対しても誤抽出しないよう DOM を使う）。
     html = (Path(app.outdir) / "index.html").read_text(encoding="utf-8")
-    soup = BeautifulSoup(html, "html.parser")
-    template = soup.find("template", id="riddle-tip--term-0")
+    document = fromstring(html)
+    template = next(iter(document.cssselect("template#riddle-tip--term-0")), None)
     assert template is not None, (
         "singlehtml 単一ページに term-0 の <template> が見つからない（前提崩れ）"
     )
 
     # Assert(危険要素ゼロ): script / iframe / イベントハンドラ属性 /
     # javascript: ・data: スキームの href / src が一次防御で除去されている。
-    dangerous = template.select(
+    dangerous = template.cssselect(
         "[onerror], [onload], [onclick], script, iframe, base, object, embed, "
         'a[href^="javascript:"], a[href^="data:"], img[src^="javascript:"]'
     )
@@ -771,7 +771,7 @@ def test_singlehtml注入template内の敵対rawhtml危険スキームがsanitiz
     )
 
     # Assert(文字列でも二重確認): 危険スキーム文字列が template 内に一切残らない。
-    template_html = str(template)
+    template_html = tostring(template, encoding="unicode", with_tail=False)
     for scheme in ("javascript:", "data:text/html", "onclick=", "<script"):
         assert scheme not in template_html.lower(), (
             f"危険スキーム/要素 {scheme!r} が注入 template に残存している"
@@ -779,7 +779,7 @@ def test_singlehtml注入template内の敵対rawhtml危険スキームがsanitiz
         )
 
     # Assert(良性保持): 除去で定義本文まで巻き添えにしていない（過剰除去の偽陽性防止）。
-    assert "フーの定義本体。" in template.get_text(), (
+    assert "フーの定義本体。" in template.text_content(), (
         "危険要素除去で良性の定義本文 'フーの定義本体。' まで失われている"
     )
 

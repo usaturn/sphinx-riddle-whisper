@@ -5,11 +5,10 @@ testroot='xss'（tests/roots/test-xss）を用い、glossary 用語「わな」�
 仕込んだ XSS ペイロードが build 後の index.html でどう扱われるかを固定する。
 """
 
-import re
 from pathlib import Path
 
 import pytest
-from bs4 import BeautifulSoup
+from lxml.html import fromstring, tostring
 
 #: 一次防御で除去されるべき危険要素/属性を表す CSS セレクタ。
 _DANGEROUS_SELECTOR = (
@@ -21,11 +20,11 @@ _DANGEROUS_SELECTOR = (
 def _extract_template(html: str):
     """index.html から riddle-tip-- プレフィックスの <template> 要素を DOM で抜き出す。
 
-    正規表現ではなく BeautifulSoup でパースし、id プレフィックスで一意に選別する。
+    HTML をパースし、id プレフィックスで選別する。
     複数注入や ``</template>`` 様文字列の混入に対しても誤抽出しない。
     """
-    soup = BeautifulSoup(html, "html.parser")
-    template = soup.find("template", id=re.compile(r"^riddle-tip--"))
+    document = fromstring(html)
+    template = next(iter(document.cssselect('template[id^="riddle-tip--"]')), None)
     assert template is not None, "riddle-tip-- の template が index.html に見つからない"
     return template
 
@@ -67,9 +66,9 @@ def test_既定sanitizeで危険要素が全て除去され良性は残る(app):
         (Path(app.outdir) / "index.html").read_text(encoding="utf-8")
     )
 
-    dangerous = template.select(_DANGEROUS_SELECTOR)
+    dangerous = template.cssselect(_DANGEROUS_SELECTOR)
     assert dangerous == [], f"危険要素が一次防御で除去されていない: {dangerous}"
-    assert "正常な定義テキスト" in template.get_text()
+    assert "正常な定義テキスト" in template.text_content()
 
 
 @pytest.mark.sphinx(
@@ -88,10 +87,10 @@ def test_sanitize_offでは危険要素が残る(app):
         (Path(app.outdir) / "index.html").read_text(encoding="utf-8")
     )
 
-    assert template.select(_DANGEROUS_SELECTOR), (
+    assert template.cssselect(_DANGEROUS_SELECTOR), (
         "sanitize=False なのに危険要素が残っていない"
     )
-    assert "正常な定義テキスト" in template.get_text()
+    assert "正常な定義テキスト" in template.text_content()
 
 
 @pytest.mark.sphinx(
@@ -112,16 +111,16 @@ def test_sanitize_offでrenderedが無変換で素通しされtemplateへ流れ�
     # Arrange: app fixture が tests/roots/test-xss を testroot='xss' で配線し、
     # confoverrides で riddle_sanitize=False（明示オプトアウト）を与えている。
 
-    # Act: ビルドして注入された template を抜き出し、その内側 HTML を得る。
+    # Act: ビルドして注入された template を抜き出し、その HTML を得る。
     app.build()
     template = _extract_template(
         (Path(app.outdir) / "index.html").read_text(encoding="utf-8")
     )
-    inner_html = template.decode_contents()
+    template_html = tostring(template, encoding="unicode", with_tail=False)
 
     # Assert: render 結果が無変換で素通しされている＝生ペイロードが
     # 各属性・要素ともそのままの文字列で template 内に残っている。
     # sanitize が一切作用していない（変換ゼロ）ことを表す。
-    assert 'onerror="window.__pwned1=1"' in inner_html
-    assert 'href="javascript:alert(1)"' in inner_html
-    assert "<script>window.__pwned2=1</script>" in inner_html
+    assert 'onerror="window.__pwned1=1"' in template_html
+    assert 'href="javascript:alert(1)"' in template_html
+    assert "<script>window.__pwned2=1</script>" in template_html

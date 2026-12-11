@@ -6,7 +6,7 @@ enabled=False バイパスを観点ごとに確認する。
 合成 HTML 文字列のみで検証し、Sphinx 依存は持ち込まない。
 """
 
-from bs4 import BeautifulSoup
+from lxml.html import fragment_fromstring
 
 from sphinx_riddle_whisper.sanitize import sanitize_html
 
@@ -479,11 +479,12 @@ def test_text_attributes_containing_src_data_are_not_destroyed():
     assert 'href="https://example.test/"' in result
     # nh3 0.3.7 以降は属性値の < と > を文字参照で出力するので、
     # 引用符内の > を含む alt は出力の文字列ではなく parse した値で比べる。
-    other = BeautifulSoup(result, "html.parser").find(
-        "img", src="https://example.test/other.png"
+    fragment = fragment_fromstring(result, create_parent=True)
+    other = next(
+        iter(fragment.cssselect('img[src="https://example.test/other.png"]')), None
     )
     assert other is not None
-    assert other["alt"] == "1 > 0 src=data:text/html,evil"
+    assert other.get("alt") == "1 > 0 src=data:text/html,evil"
     assert 'src="https://example.test/other.png"' in result
 
 
