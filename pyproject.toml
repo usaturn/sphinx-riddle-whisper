@@ -41,7 +41,7 @@ dev = [
     "lxml[cssselect]>=6.2.1",
     "pyyaml>=6.0.3",
     "ruff>=0.15",
-    "mypy>=1.19",
+    "ty>=1.4",
     "types-docutils",
     "playwright>=1.61.0",
 ]
@@ -57,9 +57,31 @@ testpaths = ["tests"]
 target-version = "py311"
 
 [tool.ruff.lint]
-# デフォルト（E4/E7/E9/F）に加え、import 整列・pyupgrade・bugbear・simplify を有効化
-extend-select = ["I", "UP", "B", "SIM"]
+# デフォルト（E4/E7/E9/F）に加え、import 整列・pyupgrade・bugbear・simplify と、
+# 型の注釈（ANN）・スタブの書き方（PYI）を有効化
+extend-select = ["I", "UP", "B", "SIM", "ANN", "PYI"]
+# 移行前と同じく、明示の Any は許可する
+ignore = ["ANN401"]
 
-[tool.mypy]
-strict = true
-files = ["src/sphinx_riddle_whisper"]
+[tool.ruff.lint.per-file-ignores]
+# 注釈の要求は、型検査の範囲（src）と同じにする
+"!src/**" = ["ANN"]
+
+[tool.ty.environment]
+# requires-python の下限。ty はここから標準ライブラリの版を決める
+python-version = "3.11"
+
+[tool.ty.src]
+# パッケージ本体だけを検査する
+include = ["src"]
+
+[tool.ty.rules]
+# 公式の移行ガイドが紹介する strict に近い設定
+dynamic-function-decorator-return = "error"
+missing-type-argument = "error"
+possibly-unresolved-reference = "warn"
+unsound-return = "error"
+
+[tool.ty.terminal]
+# warning も終了コード 1 にする（ty の既定と同じ値を明示する）
+error-on-warning = true

@@ -1,7 +1,7 @@
 """sphinx-riddle-whisper の設定値登録と検証。"""
 
 from collections.abc import Iterable
-from typing import Literal, TypeVar
+from typing import Literal, TypeVar, cast
 
 from sphinx.application import Sphinx
 from sphinx.config import Config
@@ -54,7 +54,7 @@ def _validate_type(
     """
     if type(value) is not expected_type:
         raise ExtensionError(f"{name} は {type_name} である必要があります: {value!r}")
-    return value
+    return cast("_T", value)
 
 
 def _validate_non_negative_int(name: str, value: object) -> None:
@@ -78,7 +78,7 @@ def _normalize_str_iterable(name: str, value: object) -> tuple[str, ...]:
     normalized = tuple(value)
     for item in normalized:
         _validate_type(f"{name} の要素", item, str, "str")
-    return normalized
+    return cast("tuple[str, ...]", normalized)
 
 
 def validate_config(app: Sphinx, config: Config) -> None:
