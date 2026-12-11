@@ -202,7 +202,7 @@ def _as_set(value: object) -> set[str] | None:
     if value is None:
         return None
     if isinstance(value, set):
-        return value
+        return cast("set[str]", value)
     return set(cast("Iterable[str]", value))
 
 
