@@ -75,7 +75,7 @@ step uv sync --locked --all-groups
 # lint
 step uv run --no-sync ruff check
 step uv run --no-sync ruff format --check
-step uv run --no-sync mypy src
+step uv run --no-sync ty check
 step corepack yarn install --immutable
 step corepack yarn lint
 step corepack yarn test

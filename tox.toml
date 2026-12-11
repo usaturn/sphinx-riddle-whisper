@@ -12,5 +12,5 @@ dependency_groups = ["dev"]
 commands = [
     ["ruff", "check"],
     ["ruff", "format", "--check"],
-    ["mypy", "src"],
+    ["ty", "check"],
 ]
