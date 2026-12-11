@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from bs4 import BeautifulSoup
+from lxml.html import fromstring
 
 
 @pytest.mark.sphinx("html", testroot="min", warningiserror=True)
@@ -34,12 +34,12 @@ def test_html_build後にriddle_initがtype_moduleのscriptとして読み込ま
     # Act: HTML ビルドを実行し index.html を読む
     app.build()
     html = (Path(app.outdir) / "index.html").read_text(encoding="utf-8")
-    soup = BeautifulSoup(html, "html.parser")
+    document = fromstring(html)
 
     # Assert: riddle-init.js を参照する <script ...> タグはすべて type="module" を持つ
     init_script_tags = [
         script
-        for script in soup.find_all("script")
+        for script in document.iter("script")
         if "riddle-init.js" in (script.get("src") or "")
     ]
     assert init_script_tags, (

@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from bs4 import BeautifulSoup
+from lxml.html import fromstring
 
 from sphinx_riddle_whisper.runtime_config import (
     build_runtime_config,
@@ -429,10 +429,10 @@ def test_実ビルドでriddle_initがtype_moduleのscriptとして読み込ま�
     app.build()
     html = (Path(app.outdir) / "index.html").read_text(encoding="utf-8")
 
-    soup = BeautifulSoup(html, "html.parser")
+    document = fromstring(html)
     init_tags = [
         script
-        for script in soup.find_all("script")
+        for script in document.iter("script")
         if "riddle-init.js" in (script.get("src") or "")
     ]
     assert init_tags, "riddle-init.js を参照する script タグが index.html に無い"

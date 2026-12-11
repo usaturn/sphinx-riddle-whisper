@@ -9,8 +9,8 @@ Sphinx が生成する 'term-N' / 'term-<slug>' であり HTML メタ文字を�
 """
 
 import pytest
-from bs4 import BeautifulSoup
 from docutils import nodes
+from lxml.html import fragment_fromstring
 
 import sphinx_riddle_whisper.inject as inject_mod
 from sphinx_riddle_whisper.inject import inject_definition_templates
@@ -68,8 +68,8 @@ def test_細工されたterm_idでもtemplate_id属性が壊れて脱出しな�
     # Assert: body をパースし、細工 term-id 由来で <script> 要素が DOM に
     # 出現していない（id 属性を閉じて属性外へ脱出していない）。
     body = context["body"]
-    soup = BeautifulSoup(body, "html.parser")
-    scripts = soup.find_all("script")
+    fragment = fragment_fromstring(body, create_parent=True)
+    scripts = list(fragment.iter("script"))
     assert scripts == [], (
         "細工された term-id の '\"' が id 属性を閉じて <script> 要素として "
         f"DOM へ脱出した（id 属性のエスケープ欠如）: body={body!r}"
@@ -77,7 +77,7 @@ def test_細工されたterm_idでもtemplate_id属性が壊れて脱出しな�
 
     # 注入された template の id 属性値が、細工文字列そのものを保持しつつ
     # 属性内に留まっている（壊れていない）こと。
-    template = soup.find("template")
+    template = next(fragment.iter("template"), None)
     assert template is not None, (
         f"細工 term-id の注入 template が見つからない: body={body!r}"
     )

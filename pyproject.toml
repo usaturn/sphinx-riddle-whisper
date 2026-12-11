@@ -38,7 +38,7 @@ module-root = "src"
 [dependency-groups]
 dev = [
     "pytest>=8",
-    "beautifulsoup4",
+    "lxml[cssselect]>=6.2.1",
     "pyyaml>=6.0.3",
     "ruff>=0.15",
     "mypy>=1.19",
