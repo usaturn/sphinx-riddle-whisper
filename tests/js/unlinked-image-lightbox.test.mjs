@@ -194,32 +194,62 @@ test("alt が空の画像には、代わりの名前が付く", () => {
   assert.equal(img.getAttribute("aria-label"), LIGHTBOX_FALLBACK_LABEL);
 });
 
-test("参照から画像へフォーカスを移すと、ポップアップが閉じても画像に留まる", () => {
-  const doc = makeDoc();
+/** 予約された処理を、呼び出したときにまとめて実行するタイマー。 */
+function makeTimers() {
   const pending = new Map();
   let nextId = 1;
-  const flush = () => {
-    for (const [id, run] of [...pending]) {
-      pending.delete(id);
-      run();
-    }
-  };
-  const img = install(doc, undefined, {
-    setTimeout: (run) => {
-      pending.set(nextId, run);
-      return nextId++;
+  return {
+    options: {
+      setTimeout: (run) => {
+        pending.set(nextId, run);
+        return nextId++;
+      },
+      clearTimeout: (id) => pending.delete(id),
     },
-    clearTimeout: (id) => pending.delete(id),
-  });
+    flush() {
+      for (const [id, run] of [...pending]) {
+        pending.delete(id);
+        run();
+      }
+    },
+  };
+}
+
+test("参照から画像へフォーカスを移すと、ポップアップが閉じても画像に留まる", () => {
+  const doc = makeDoc();
+  const timers = makeTimers();
+  const img = install(doc, undefined, timers.options);
   doc.querySelector("a[href='#term-0']").focus();
-  flush();
+  timers.flush();
   assert.ok(openPopoverOf(doc), "前提: フォーカスでポップアップが開く");
 
   img.focus();
-  flush();
+  timers.flush();
 
   assert.equal(openPopoverOf(doc), null);
   assert.equal(doc.activeElement, img, "フォーカスが参照に戻っている");
+});
+
+test("ポップアップの中で用語から隣のリンクへ移ると、2 段目が閉じても隣に留まる", () => {
+  const doc = makeDoc(
+    `<p>${IMG}</p><aside class="footnote" id="fn1"><p>` +
+      '<a class="reference internal" href="#term-0">Foo</a> <a href="b.html">B</a></p></aside>',
+  );
+  const timers = makeTimers();
+  install(doc, undefined, timers.options);
+  click(doc.querySelector(".footnote-reference"));
+  const popover = openPopoverOf(doc);
+  popover.querySelector("a[href*='term-0']").focus();
+  timers.flush();
+  const nested = doc.getElementById("riddle-popover-2");
+  assert.equal(nested?.hidden, false, "前提: 2 段目が開く");
+
+  const next = popover.querySelector("a[href='b.html']");
+  next.focus();
+  timers.flush();
+
+  assert.equal(nested.hidden, true);
+  assert.equal(doc.activeElement, next, "フォーカスが用語に戻っている");
 });
 
 for (const key of ["Enter", " "]) {

@@ -957,14 +957,11 @@ export function installRiddlePopover(doc, options = {}) {
     state.detachReposition = attachRepositionListeners(doc, result.trigger, popover);
   }
 
-  // focus がポップの外の要素にあるか（body だけのとき＝focus なしは false）。
-  function isFocusElsewhere() {
+  // focus が、level 以深のポップの外の要素にあるか（body だけのとき＝focus なしは false）。
+  function isFocusOutside(level) {
     const active = doc.activeElement;
-    return (
-      active !== null &&
-      active !== doc.body &&
-      active.closest(POPOVER_SELECTOR) === null
-    );
+    const closing = level === 2 ? POPOVER_NESTED_SELECTOR : POPOVER_SELECTOR;
+    return active !== null && active !== doc.body && active.closest(closing) === null;
   }
 
   /**
@@ -996,7 +993,7 @@ export function installRiddlePopover(doc, options = {}) {
         triggerToRestore.removeAttribute("aria-describedby");
         if (
           wasFocusOpen &&
-          !isFocusElsewhere() &&
+          !isFocusOutside(l) &&
           typeof triggerToRestore.focus === "function"
         ) {
           triggerToRestore.focus();
