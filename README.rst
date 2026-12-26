@@ -77,8 +77,10 @@ Or clone and install locally (this project uses `uv <https://docs.astral.sh/uv/>
 .. code-block:: bash
 
    git clone https://github.com/usaturn/sphinx-riddle-whisper.git
-   cd sphinx-riddle-whisper
-   uv pip install .
+   uv pip install ./sphinx-riddle-whisper
+
+Run the install from outside the clone, as shown. Inside it, uv also applies this
+project's development-only dependency override to your environment.
 
 Quick Start
 ===========

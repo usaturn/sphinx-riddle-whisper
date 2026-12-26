@@ -78,8 +78,10 @@ PyPI から:
 .. code-block:: bash
 
    git clone https://github.com/usaturn/sphinx-riddle-whisper.git
-   cd sphinx-riddle-whisper
-   uv pip install .
+   uv pip install ./sphinx-riddle-whisper
+
+上のとおり、クローンの外で実行してください。クローンの中で実行すると、本プロジェクトの
+開発用の依存の上書きが、インストール先の環境にも適用されます。
 
 クイックスタート
 ================

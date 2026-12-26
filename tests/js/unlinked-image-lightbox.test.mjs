@@ -193,3 +193,47 @@ test("alt が空の画像には、代わりの名前が付く", () => {
 
   assert.equal(img.getAttribute("aria-label"), LIGHTBOX_FALLBACK_LABEL);
 });
+
+test("参照から画像へフォーカスを移すと、ポップアップが閉じても画像に留まる", () => {
+  const doc = makeDoc();
+  const pending = new Map();
+  let nextId = 1;
+  const flush = () => {
+    for (const [id, run] of [...pending]) {
+      pending.delete(id);
+      run();
+    }
+  };
+  const img = install(doc, undefined, {
+    setTimeout: (run) => {
+      pending.set(nextId, run);
+      return nextId++;
+    },
+    clearTimeout: (id) => pending.delete(id),
+  });
+  doc.querySelector("a[href='#term-0']").focus();
+  flush();
+  assert.ok(openPopoverOf(doc), "前提: フォーカスでポップアップが開く");
+
+  img.focus();
+  flush();
+
+  assert.equal(openPopoverOf(doc), null);
+  assert.equal(doc.activeElement, img, "フォーカスが参照に戻っている");
+});
+
+for (const key of ["Enter", " "]) {
+  test(`画像を開いた ${JSON.stringify(key)} の長押しでは閉じるボタンが作動しない`, () => {
+    const doc = makeDoc();
+    press(install(doc), key);
+    const closeBtn = doc.activeElement;
+    assert.equal(closeBtn.localName, "button", "前提: 閉じるボタンに移る");
+
+    assert.equal(press(closeBtn, key, { repeat: true }).defaultPrevented, true);
+    assert.equal(
+      press(closeBtn, key).defaultPrevented,
+      false,
+      "改めて押したキーまで止めている",
+    );
+  });
+}

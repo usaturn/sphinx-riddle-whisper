@@ -957,6 +957,16 @@ export function installRiddlePopover(doc, options = {}) {
     state.detachReposition = attachRepositionListeners(doc, result.trigger, popover);
   }
 
+  // focus がポップの外の要素にあるか（body だけのとき＝focus なしは false）。
+  function isFocusElsewhere() {
+    const active = doc.activeElement;
+    return (
+      active !== null &&
+      active !== doc.body &&
+      active.closest(POPOVER_SELECTOR) === null
+    );
+  }
+
   /**
    * 指定レベルとそれより深いレベルを連鎖で閉じる（既定はレベル1＝全部）。
    * aria-describedby 除去・focus 復帰・追従リスナ解除もレベルごとに行う。
@@ -976,14 +986,19 @@ export function installRiddlePopover(doc, options = {}) {
       }
       state.termId = null;
       // a11y: 閉じる時に aria-describedby を除去し、focus 起点で開いていた場合のみ
-      // トリガ要素へ focus を戻す（hover 起点では戻さない）。
+      // トリガ要素へ focus を戻す（hover 起点では戻さない）。利用者が既に別の要素へ
+      // 移っていれば、遅れて閉じるときに奪わないよう戻さない。
       if (state.activeTrigger !== null) {
         const triggerToRestore = state.activeTrigger;
         const wasFocusOpen = state.openedByFocus;
         state.activeTrigger = null;
         state.openedByFocus = false;
         triggerToRestore.removeAttribute("aria-describedby");
-        if (wasFocusOpen && typeof triggerToRestore.focus === "function") {
+        if (
+          wasFocusOpen &&
+          !isFocusElsewhere() &&
+          typeof triggerToRestore.focus === "function"
+        ) {
           triggerToRestore.focus();
         }
       }
@@ -1214,6 +1229,14 @@ export function installRiddlePopover(doc, options = {}) {
       if (closeBtn !== null && typeof closeBtn.focus === "function") {
         closeBtn.focus();
       }
+    } else if (
+      (event.key === "Enter" || event.key === " ") &&
+      event.repeat &&
+      imagePopup &&
+      isLightboxOpen(doc)
+    ) {
+      // 画像を開いたキーの長押しで、focus の移った閉じるボタンが作動するのを防ぐ。
+      event.preventDefault();
     } else if (
       (event.key === "Enter" || event.key === " ") &&
       !(event.repeat || event.ctrlKey || event.altKey || event.metaKey) &&
