@@ -386,6 +386,12 @@ const TERM_TRIGGER_SELECTOR = "a[href*='#term-'], a[href*='%23term-']";
 const FOOTNOTE_TRIGGER_SELECTOR = "a.footnote-reference, a.citation-reference";
 // 画像ライトボックスのトリガセレクタ（img 子を持つ画像参照アンカー）。
 const IMAGE_TRIGGER_SELECTOR = "a.image-reference[href]";
+// DOM 契約: ビルド時に mark_images.py が付ける、サイズ指定もリンクも無い本文画像の印。
+const LIGHTBOX_IMAGE_SELECTOR = "img.riddle-image";
+// 押したときに別の動作をする要素。この中の画像はライトボックスの対象にしない。
+const INTERACTIVE_ANCESTOR_SELECTOR = "a, button, summary, label";
+// 縮小表示されていて開ける画像に付ける class 名（riddle.css のカーソル規則と整合）。
+const ZOOMABLE_CLASS = "riddle-zoomable";
 
 // DOM 契約: 共有ポップの class 名と、それを引くためのセレクタ。
 const POPOVER_CLASS = "riddle-popover";
@@ -537,6 +543,11 @@ export function resolveFootnoteContent(doc, trigger) {
     label.remove();
   }
   // aside ラッパは含めず、本体子ノードだけを fragment へ移して走査する。
+  // ポップアップ内の複製からはライトボックスを開けないため、操作用の属性を残さない。
+  for (const img of clone.querySelectorAll(LIGHTBOX_IMAGE_SELECTOR)) {
+    unmarkZoomable(img);
+    img.removeAttribute("tabindex");
+  }
   const fragment = doc.createDocumentFragment();
   while (clone.firstChild) {
     fragment.appendChild(clone.firstChild);
@@ -691,6 +702,84 @@ const LIGHTBOX_CLOSE_LABEL = "閉じる";
 // aria-label のフォールバック名（alt が空のとき使用）。
 export const LIGHTBOX_FALLBACK_LABEL = "拡大画像";
 
+/**
+ * 画像が元の大きさより小さく表示されているかを返す。
+ * 非表示（表示の大きさが 0）と読み込み前・失敗（元の大きさが 0）は false。
+ * @param {HTMLImageElement} img
+ * @returns {boolean}
+ */
+export function isImageShrunk(img) {
+  return (
+    (img.width > 0 && img.width < img.naturalWidth) ||
+    (img.height > 0 && img.height < img.naturalHeight)
+  );
+}
+
+/**
+ * 「ボタンとして操作できる」ことを示す class・属性を外す（tabindex は呼び出し側が決める）。
+ * @param {Element} img
+ */
+function unmarkZoomable(img) {
+  img.classList.remove(ZOOMABLE_CLASS);
+  img.removeAttribute("role");
+  img.removeAttribute("aria-haspopup");
+  if (img.getAttribute("aria-label") === LIGHTBOX_FALLBACK_LABEL) {
+    img.removeAttribute("aria-label");
+  }
+}
+
+/**
+ * リンクの無い画像の操作用の属性を今の状態に合わせ、開ける場合だけ検査済みの src を返す。
+ * 開けなくなった画像は tabindex を -1 にして、Tab の順序から外しつつ、
+ * ライトボックスを閉じたときのフォーカスの戻り先として残す。
+ * @param {HTMLImageElement} img
+ * @param {string} baseURI 相対 src 解決のベース（doc.baseURI）
+ * @returns {string|null}
+ */
+export function syncZoomable(img, baseURI) {
+  const src = img.getAttribute("src");
+  if (!isImageShrunk(img) || !isSafeImageHref(src, baseURI)) {
+    unmarkZoomable(img);
+    if (img.hasAttribute("tabindex")) {
+      img.setAttribute("tabindex", "-1");
+    }
+    return null;
+  }
+  img.classList.add(ZOOMABLE_CLASS);
+  img.setAttribute("role", "button");
+  img.setAttribute("aria-haspopup", "dialog");
+  img.setAttribute("tabindex", "0");
+  if (!img.getAttribute("alt") && !img.hasAttribute("aria-label")) {
+    img.setAttribute("aria-label", LIGHTBOX_FALLBACK_LABEL);
+  }
+  return src;
+}
+
+/**
+ * ライトボックスの対象になり得る、リンクの無い画像を集め、属性の同期を始める。
+ * 表示の大きさは読み込みやウィンドウの幅で変わるため、そのたびに同期し直す。
+ * @param {Document} doc 対象 document
+ * @returns {Set<Element>}
+ */
+function collectLightboxImages(doc) {
+  const images = new Set(
+    Array.from(doc.querySelectorAll(LIGHTBOX_IMAGE_SELECTOR)).filter(
+      (img) => img.closest(INTERACTIVE_ANCESTOR_SELECTOR) === null,
+    ),
+  );
+  const sync = (img) => syncZoomable(img, doc.baseURI);
+  const Observer = doc.defaultView?.ResizeObserver;
+  const observer = Observer
+    ? new Observer((entries) => entries.forEach((entry) => sync(entry.target)))
+    : null;
+  for (const img of images) {
+    sync(img);
+    img.addEventListener("load", () => sync(img));
+    observer?.observe(img);
+  }
+  return images;
+}
+
 function getLightbox(doc) {
   return getLazyElement(doc, LIGHTBOX_CLASS, LIGHTBOX_SELECTOR, (lightbox) => {
     lightbox.setAttribute("role", "dialog");
@@ -792,6 +881,17 @@ export function installRiddlePopover(doc, options = {}) {
   // openLightbox で保存した documentElement の overflow 元値（closeLightbox で復元）。
   let savedOverflow = null;
 
+  // ライトボックスの対象になり得る、リンクの無い画像。準備に失敗しても
+  // 用語・脚注のポップアップは動かす（fail-safe）。
+  let lightboxImages = new Set();
+  if (imagePopup) {
+    try {
+      lightboxImages = collectLightboxImages(doc);
+    } catch {
+      // 準備の失敗は無視する（リンクの無い画像が開かないだけに留める）。
+    }
+  }
+
   function openFromTrigger(triggerEl, fromFocus = false) {
     const level = levelOfTrigger(triggerEl);
     const result = handleTriggerForElement(doc, triggerEl);
@@ -890,17 +990,30 @@ export function installRiddlePopover(doc, options = {}) {
     }
   }
 
-  function openLightbox(triggerEl, src) {
+  // リンクの無い画像から開く（クリックとキーボードで共通）。開けない状態なら false。
+  // ポップアップはライトボックスより手前に描画されるため、先に閉じる。閉じたときの
+  // focus 復帰が開く予約を作ることがあるので、タイマーの取り消しはその後に行う。
+  function openFromImage(img) {
+    const src = syncZoomable(img, doc.baseURI);
+    if (src === null) {
+      return false;
+    }
+    closePopover(1);
+    cancelTimer();
+    openLightbox(img, src, img);
+    return true;
+  }
+
+  function openLightbox(triggerEl, src, sourceImg) {
     // Lazy init：既存ライトボックスなら no-op、初回のみ生成して body に append。
     // 戻り値の lightbox を起点に内部要素を引き、重複 querySelector を避ける。
     const lightbox = getLightbox(doc);
     const img = lightbox.querySelector("img");
-    // src は resolveImageSrc が isSafeImageHref で検証済みなため、
+    // src は呼び出し元（resolveImageSrc / syncZoomable）が isSafeImageHref で検証済みなため、
     // プロパティ代入で直接 src に設定できる（innerHTML 不使用）。
     img.src = src;
-    // トリガアンカー内の img 要素から alt を取得し、ライトボックスのアクセス情報に設定。
-    const innerImg = triggerEl.querySelector("img");
-    const alt = innerImg !== null ? innerImg.getAttribute("alt") || "" : "";
+    // 元の img 要素から alt を取得し、ライトボックスのアクセス情報に設定。
+    const alt = sourceImg.getAttribute("alt") || "";
     img.alt = alt;
     // ライトボックスの aria-label を alt に同期（空 alt は非空フォールバック名）。
     lightbox.setAttribute("aria-label", alt !== "" ? alt : LIGHTBOX_FALLBACK_LABEL);
@@ -958,6 +1071,10 @@ export function installRiddlePopover(doc, options = {}) {
     if (activeImageTrigger !== null) {
       const toRestore = activeImageTrigger;
       activeImageTrigger = null;
+      // 表示中に大きさが変わっていることがあるため、今の状態に合わせてから戻す。
+      if (lightboxImages.has(toRestore)) {
+        syncZoomable(toRestore, doc.baseURI);
+      }
       if (typeof toRestore.focus === "function") {
         toRestore.focus();
       }
@@ -1033,9 +1150,13 @@ export function installRiddlePopover(doc, options = {}) {
         const src = resolveImageSrc(imageTrigger, doc.baseURI);
         if (src !== null) {
           event.preventDefault();
-          openLightbox(imageTrigger, src);
+          openLightbox(imageTrigger, src, imageTrigger.querySelector("img"));
           return;
         }
+      }
+      // リンクの無い画像。開けない状態なら、下の外側クリックの判定へ進む。
+      if (lightboxImages.has(event.target) && openFromImage(event.target)) {
+        return;
       }
     }
 
@@ -1093,6 +1214,15 @@ export function installRiddlePopover(doc, options = {}) {
       if (closeBtn !== null && typeof closeBtn.focus === "function") {
         closeBtn.focus();
       }
+    } else if (
+      (event.key === "Enter" || event.key === " ") &&
+      !(event.repeat || event.ctrlKey || event.altKey || event.metaKey) &&
+      lightboxImages.has(event.target) &&
+      !isLightboxOpen(doc) &&
+      openFromImage(event.target)
+    ) {
+      // Space のスクロールなど、画像に対する既定の動作を止める。
+      event.preventDefault();
     }
   });
 

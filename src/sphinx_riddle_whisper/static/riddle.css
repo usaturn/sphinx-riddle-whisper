@@ -92,6 +92,11 @@
   display: none;
 }
 
+/* 縮小表示されていて、ライトボックスで開ける画像（riddle.js の syncZoomable が付与）。 */
+img.riddle-zoomable {
+  cursor: zoom-in;
+}
+
 .riddle-lightbox {
   position: fixed;
   inset: 0;
