@@ -38,7 +38,8 @@ Features
 - **Hover and click** — open popovers on hover, click, or both.
 - **Footnotes & citations** — optionally show footnote and citation bodies in the
   same popover style.
-- **Image lightbox** — optionally open linked images in a focus-trapped lightbox.
+- **Image lightbox** — optionally open linked images, and images the page shows
+  smaller than their original size, in a focus-trapped lightbox.
 - **Layered sanitization** — HTML is sanitized with `nh3 <https://pypi.org/project/nh3/>`_
   at build time and re-checked in the browser as a second line of defense.
 - **Incremental build aware** — pages that reference a term are rebuilt when the
@@ -76,8 +77,10 @@ Or clone and install locally (this project uses `uv <https://docs.astral.sh/uv/>
 .. code-block:: bash
 
    git clone https://github.com/usaturn/sphinx-riddle-whisper.git
-   cd sphinx-riddle-whisper
-   uv pip install .
+   uv pip install ./sphinx-riddle-whisper
+
+Run the install from outside the clone, as shown. Inside it, uv also applies this
+project's development-only dependency override to your environment.
 
 Quick Start
 ===========
@@ -156,7 +159,8 @@ defaults are:
    * - ``riddle_image_popup``
      - bool
      - ``True``
-     - Enable the image lightbox.
+     - Enable the image lightbox for linked images and for images shown smaller
+       than their original size.
    * - ``riddle_nested``
      - bool
      - ``True``
@@ -197,6 +201,13 @@ open a popover containing the footnote or citation body, drawn from the same pag
 With ``riddle_image_popup = True`` (the default), a linked image opens in a
 focus-trapped, scroll-locked lightbox. Only safe image URLs (recognized image
 extensions over allowed schemes) are opened.
+
+An ``image`` or ``figure`` without a link opens the same way while the page shows
+it smaller than its original size, for example in a narrow table column. Click
+it, or move the focus to it and press **Enter** or **Space**. Images shown
+at their original size, and images outside the document body such as the theme's
+logo, are left alone. To exclude a single image, add
+``:class: no-scaled-link`` to it.
 
 Set either option to ``False`` to disable that feature.
 
