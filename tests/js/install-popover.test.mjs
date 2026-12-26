@@ -1991,3 +1991,22 @@ test("結合: imagePopup 無効時は popover 内の画像リンクも新タブ�
   assert.equal(image.getAttribute("target"), "_blank");
   assert.equal(image.getAttribute("rel"), "noopener noreferrer");
 });
+
+// 回帰（#100）: ポインターがページに出入りすると document 自身が event.target になる。
+test("異常: document が target の mouseenter / mouseleave / click でも例外を出さない", () => {
+  const doc = docWithTriggers();
+  const view = doc.defaultView;
+  // jsdom はリスナの例外を投げ返さず、window の error イベントで報告する。
+  const errors = [];
+  view.addEventListener("error", (event) => {
+    event.preventDefault();
+    errors.push(event.message);
+  });
+  installRiddlePopover(doc, { imagePopup: true });
+
+  for (const type of ["mouseenter", "mouseleave", "click"]) {
+    doc.dispatchEvent(new view.MouseEvent(type));
+  }
+
+  assert.deepEqual(errors, []);
+});

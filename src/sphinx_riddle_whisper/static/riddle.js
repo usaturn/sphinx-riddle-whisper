@@ -431,6 +431,19 @@ const POPOVER_NESTED_ID = "riddle-popover-2";
 const POPOVER_LEVEL1_SELECTOR = `.${POPOVER_CLASS}:not(${POPOVER_NESTED_SELECTOR})`;
 
 /**
+ * 委譲イベントの target から、selector に一致する最も近い要素を返す。
+ * ポインターがページに出入りしたときの mouseenter / mouseleave のように、
+ * closest を持たない document が target になることがあり、その場合は「一致なし」とする。
+ * @param {Event} event 委譲イベント
+ * @param {string} selector 探すセレクタ
+ * @returns {Element|null} 一致する要素、無ければ null
+ */
+function closestFromEvent(event, selector) {
+  const { target } = event;
+  return typeof target.closest === "function" ? target.closest(selector) : null;
+}
+
+/**
  * 委譲イベントの target から、指定セレクタに最も近いトリガリンクを取り出す。
  * トリガでなければ null（fail-closed）。ネスト規則:
  * レベル2ポップ配下は常に無視（固定2段）、レベル1ポップ配下は nested 有効かつ
@@ -442,7 +455,7 @@ const POPOVER_LEVEL1_SELECTOR = `.${POPOVER_CLASS}:not(${POPOVER_NESTED_SELECTOR
  * @returns {Element|null} トリガ要素、該当しなければ null
  */
 function findTriggerFromEvent(event, selector, nested = false) {
-  const trigger = event.target.closest(selector);
+  const trigger = closestFromEvent(event, selector);
   if (trigger === null) {
     return null;
   }
@@ -473,7 +486,7 @@ function findTriggerFromEvent(event, selector, nested = false) {
  * @returns {boolean} ポップ外なら true（＝外側クリックとして閉じてよい）
  */
 function isOutsidePopover(event) {
-  return event.target.closest(POPOVER_SELECTOR) === null;
+  return closestFromEvent(event, POPOVER_SELECTOR) === null;
 }
 
 /**
@@ -1028,7 +1041,7 @@ export function installRiddlePopover(doc, options = {}) {
         closeLightbox();
         return;
       }
-      const imageTrigger = event.target.closest(IMAGE_TRIGGER_SELECTOR);
+      const imageTrigger = closestFromEvent(event, IMAGE_TRIGGER_SELECTOR);
       if (imageTrigger !== null && imageTrigger.closest(LIGHTBOX_SELECTOR) === null) {
         const src = resolveImageSrc(imageTrigger, doc.baseURI);
         if (src !== null) {
@@ -1063,7 +1076,7 @@ export function installRiddlePopover(doc, options = {}) {
     }
     // レベル1ポップ内（トリガ以外・レベル2の外）のクリックはレベル2のみ閉じる
     // （内側から順の閉じ方。レベル2内のクリックでは何も閉じない）。
-    if (event.target.closest(POPOVER_NESTED_SELECTOR) === null) {
+    if (closestFromEvent(event, POPOVER_NESTED_SELECTOR) === null) {
       closePopover(2);
     }
   });
