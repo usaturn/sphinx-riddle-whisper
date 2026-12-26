@@ -28,6 +28,14 @@ Homepage = "https://github.com/usaturn/sphinx-riddle-whisper"
 requires = ["uv_build>=0.11.21,<0.15"]
 build-backend = "uv_build"
 
+[tool.uv]
+# 開発・CI 用の uv.lock のための上書き。配布物の依存の宣言は変わらないが、このディレクトリで
+# 実行する uv pip install にも効くため、README の導入手順は外から実行する形にしている。
+# docutils 0.23.1 未満には既知の脆弱性（GHSA-c3cf-rq9c-2hg9・GHSA-v94f-35v7-v735）があるが、
+# Python 3.12 以下で使える Sphinx は docutils<0.23 を要求するため、通常の更新では修正版に
+# 上がらない。lock するすべての Sphinx が docutils 0.23 に対応したら外す。
+override-dependencies = ["docutils>=0.23.1"]
+
 [tool.uv.build-backend]
 # Module is discovered under src/ by default (src/sphinx_riddle_whisper).
 # static/ lives inside the module dir, so it is included in the wheel automatically.
