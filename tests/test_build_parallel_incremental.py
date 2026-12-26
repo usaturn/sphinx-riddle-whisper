@@ -523,7 +523,9 @@ def test_connectされたイベントがenv状態管理用イベントを含ま�
     StandardDomain.objects 再利用、定義は get_and_resolve_doctree のオンデマンド
     解決のみ）であり、env-purge-doc / env-merge-info へは接続しない。接続イベントは
     template 注入(html-page-context)・アセット登録(builder-inited)・設定検証
-    (config-inited)・増分依存記録(env-updated)の 4 つに限られる。env-updated は
+    (config-inited)・増分依存記録(env-updated)・リンクの無い画像への印付け
+    (doctree-resolved)の 5 つに限られる。doctree-resolved では書き出し用の doctree に
+    クラスを足すだけで、env へは書き込まない。env-updated は
     Sphinx 既定の env.dependencies へ P→home 依存を記録するための親プロセス側タイミング
     フックであり、拡張独自の env データ蓄積（env-purge-doc/env-merge-info/env_version を
     要する蓄積）ではない。将来そうした蓄積を足して env-purge-doc / env-merge-info へ
@@ -545,6 +547,7 @@ def test_connectされたイベントがenv状態管理用イベントを含ま�
         "builder-inited",
         "config-inited",
         "env-updated",
+        "doctree-resolved",
     }, (
         "connect されたイベント集合が想定外（env 状態管理用イベントへの接続が"
         f"混入した可能性）。実際: {connected_events}"

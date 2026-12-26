@@ -11,6 +11,7 @@ from sphinx_riddle_whisper.inject import (
     inject_definition_templates,
     record_page_home_dependencies,
 )
+from sphinx_riddle_whisper.mark_images import mark_unlinked_images
 from sphinx_riddle_whisper.runtime_config import inject_runtime_config
 
 #: パッケージ未インストール時に用いるバージョンのフォールバック値。
@@ -46,6 +47,7 @@ def setup(app: Sphinx) -> ExtensionMetadata:
     # riddle-init.js の initRiddle がそれを読んで installRiddlePopover を発動させる。
     app.connect("html-page-context", inject_runtime_config)
     app.connect("builder-inited", _register_riddle_assets)
+    app.connect("doctree-resolved", mark_unlinked_images)
     # 増分ビルドで home(定義ページ)変更時に参照ページを再書き出しさせる依存を、
     # 並列書き出しの fork 前・親プロセスで一括記録する（env.dependencies へ）。
     app.connect("env-updated", record_page_home_dependencies)
